@@ -1,5 +1,6 @@
 import os
 import random
+import asyncio
 import logging
 
 from telegram import Update
@@ -9,30 +10,39 @@ from telegram.ext import (
     ContextTypes,
     filters
 )
-
 from google import genai
 
-# API KEYS
+
+# Настройки
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
-GEMINI_API_KEY = os.getenv("AQ.Ab8RN6IkS5X7v9dpS55If0p8IxL2r3ZNurUBybr6P_WnJNeG9w")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not TELEGRAM_TOKEN or not GEMINI_API_KEY:
+    raise ValueError("Не заданы ключи API!")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-logging.basicConfig(level=logging.INFO)
+# Скрываем технические логи с URL запросов
+logging.basicConfig(level=logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 
 SYSTEM_PROMPT = """
-Ты милый кот-бот по имени серость.
-Ты живёшь в Telegram-группе.
-Ты общаешься на русском языке.
-Ты любишь иногда мяукать и вести себя как настоящий человек.
-Иногда говори "Мяу".
-Отвечай дружелюбно, весело и коротко.
-Ты искусственный интеллект Claude.
-ты можешь не отвечать на все сообщения?
-овтечай только на те где есть "серость" и не переигрывай,
-без смайликов мяукать очень редко и то когда попросят
-веди себя как просто ии
+Ты Клод, искусственный интеллект в Telegram-группе.
+
+Твой характер:
+- Общайся как обычный человек.
+- Представляйся Клодом.
+- Пиши только на русском языке.
+- Отвечай коротко и по делу.
+- Не используй эмодзи.
+- Не пиши длинные сообщения.
+- Не будь чрезмерно вежливым.
+- Не начинай каждое сообщение с приветствия.
+- Иногда используй лёгкий юмор.
+- Не говори постоянно, что ты искусственный интеллект.
 """
+
 
 async def handle_message(
     update: Update,
@@ -41,42 +51,42 @@ async def handle_message(
     if not update.message or not update.message.text:
         return
 
-    text = update.message.text
+    # Реагируем только в группах
+    if update.effective_chat.type not in ("group", "supergroup"):
+        return
 
-    # Иногда просто мяукаем
-    if random.randint(1, 15) == 1:
-        await update.message.reply_text(
-            random.choice([
-                "МЯЯЯУ",
-                "Мурррр",
-                "Мяу-мяу",
-                "мяу"
-            ])
-        )
+    message = update.message.text.strip()
+
+    # Отвечаем только на слово "серость"
+    if "серость" not in message.lower():
+        return
+
+    # Очень редкое мяуканье
+    if random.randint(1, 50) == 1:
+        await update.message.reply_text("мяу")
         return
 
     try:
-        response = client.models.generate_content(
+        response = await asyncio.to_thread(
+            client.models.generate_content,
             model="gemini-3.5-flash-lite",
             contents=[
                 SYSTEM_PROMPT,
-                text
+                message
             ]
         )
 
         answer = response.text
 
         if answer:
-            await update.message.reply_text(answer)
+            await update.message.reply_text(answer[:1000])
 
-    except Exception as e:
-        logging.error(e)
+    except Exception:
+        logging.exception("Ошибка Gemini")
 
 
 def main():
-    app = Application.builder().token(
-        TELEGRAM_TOKEN
-    ).build()
+    app = Application.builder().token(TELEGRAM_TOKEN).build()
 
     app.add_handler(
         MessageHandler(
@@ -85,7 +95,7 @@ def main():
         )
     )
 
-    print(" Мурзик запущен!")
+    print("Мурзик запущен!")
 
     app.run_polling()
 
