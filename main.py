@@ -13,7 +13,7 @@ from telegram.ext import (
 from google import genai
 
 # API KEYS
-TELEGRAM_TOKEN = os.getenv("8768027657:AAGAylE-n6b1kPg84Eq0Ld3hgBAupSMOvQ8")
+TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 GEMINI_API_KEY = os.getenv("AQ.Ab8RN6IkS5X7v9dpS55If0p8IxL2r3ZNurUBybr6P_WnJNeG9w")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
